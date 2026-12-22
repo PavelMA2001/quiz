@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Квиз для своих</title>
+<style>
+:root{--bg:#f2f0fa;--card:#fff;--ink:#241c45;--acc:#5b3fd1;--ok:#178a52;--bad:#c2364f;--line:#d8d3ee}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#19132f;--card:#251d44;--ink:#f1eeff;--acc:#8c72ff;--line:#41366b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font-size:28px;margin:8px 0 16px}h2{font-size:21px}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:5px 0;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:600}
+.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+label{display:block;margin-top:8px}label input[type=checkbox]{width:auto;margin-right:8px}
+.row{display:flex;gap:12px;align-items:flex-start}.row>div{flex:1;min-width:0}
+aside{width:30%;font-size:14px;overflow-wrap:anywhere}
+.code{font-size:56px;font-weight:800;letter-spacing:8px;text-align:center}
+table{width:100%;border-collapse:collapse}td{padding:10px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:700}
+</style></head><body><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+// Формат: вопрос|правильный|неверный|неверный|неверный. Уровни: легко, средне, сложно
+const BANK={
+"Наука":[
+["Какая планета ближе всех к Солнцу?|Меркурий|Венера|Марс|Земля","Какой газ растения поглощают при фотосинтезе?|Углекислый газ|Кислород|Азот|Водород","Химическая формула воды?|H₂O|CO₂|O₂|H₂O₂"],
+["Какая органелла синтезирует основную часть АТФ?|Митохондрия|Рибосома|Лизосома|Ядро","Химический символ золота?|Au|Ag|Go|Al","Сколько хромосом в соматической клетке человека?|46|23|48|44"],
+["Кто открыл фуллерен C60 вместе с Крото и Смолли?|Кёрл|Гейм|Иидзима|Новосёлов","Как называется рассеяние света с изменением частоты на колебаниях молекул?|Комбинационное|Рэлеевское|Томсоновское|Ми","Какой элемент имеет порядковый номер 74?|Вольфрам|Платина|Тантал|Осмий"]],
+"История":[
+["Кто первым полетел в космос?|Гагарин|Титов|Армстронг|Леонов","В каком году началась Вторая мировая война?|1939|1941|1914|1945","Кто основал Санкт-Петербург?|Пётр I|Иван IV|Екатерина II|Александр I"],
+["В каком году отменили крепостное право в России?|1861|1812|1905|1825","Кто изобрёл книгопечатание подвижными литерами в Европе?|Гутенберг|Да Винчи|Коперник|Ньютон","В каком году пала Берлинская стена?|1989|1991|1985|1993"],
+["В каком году была Куликовская битва?|1380|1240|1480|1552","Столица Византийской империи?|Константинополь|Афины|Рим|Антиохия","Как звали первого царя из династии Романовых?|Михаил|Алексей|Фёдор|Борис"]],
+"География":[
+["Столица Японии?|Токио|Киото|Осака|Сеул","Самый большой океан?|Тихий|Атлантический|Индийский|Северный Ледовитый","На какой реке стоит Казань (помимо Казанки)?|Волга|Дон|Обь|Урал"],
+["Самое глубокое озеро мира?|Байкал|Танганьика|Верхнее|Виктория","Столица Австралии?|Канберра|Сидней|Мельбурн|Перт","Высочайшая вершина Африки?|Килиманджаро|Кения|Эльбрус|Атлас"],
+["Столица Буркина-Фасо?|Уагадугу|Бамако|Ниамей|Ломе","Какая страна имеет самую длинную береговую линию?|Канада|Россия|Австралия|Индонезия","Какой пролив разделяет Азию и Америку?|Берингов|Магелланов|Гибралтарский|Малаккский"]],
+"Кино и книги":[
+["Кто написал «Евгения Онегина»?|Пушкин|Лермонтов|Толстой|Гоголь","Как зовут кота из Простоквашино?|Матроскин|Леопольд|Базилио|Бегемот","Кто снял «Иронию судьбы»?|Рязанов|Гайдай|Данелия|Михалков"],
+["Кто написал «Мастера и Маргариту»?|Булгаков|Набоков|Платонов|Пастернак","Кто снял фильм «Титаник» (1997)?|Кэмерон|Спилберг|Нолан|Скотт","Как звали Обломова?|Илья Ильич|Иван Иванович|Пётр Петрович|Андрей Ильич"],
+["Кто снял «Сталкера»?|Тарковский|Кончаловский|Сокуров|Климов","Кто написал роман «Сто лет одиночества»?|Маркес|Борхес|Кортасар|Льоса","Какой советский фильм первым из наших получил «Оскар» за игровое кино?|Война и мир|Летят журавли|Москва слезам не верит|Андрей Рублёв"]]
+};
+const $=id=>document.getElementById(id),app=$('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let pid;try{pid=localStorage.pid}catch(e){}
+if(!pid){pid=Math.random().toString(36).slice(2);try{localStorage.pid=pid}catch(e){}}
+let peer,conn,isHost=false,S=null,G,players={},conns={},tick,my=null,code;
+
+function home(msg){
+ app.innerHTML=`<h1>Квиз для своих</h1><p>${esc(msg||'')}</p>
+ <input id="nick" maxlength="16" placeholder="Ваш никнейм">
+ <button class="main" id="mk">Создать лобби</button>
+ <input id="code" inputmode="numeric" maxlength="4" placeholder="Код лобби">
+ <button id="jn">Подключиться</button>`;
+ $('mk').onclick=()=>{const n=$('nick').value.trim();if(n)host(n)};
+ $('jn').onclick=()=>{const n=$('nick').value.trim(),c=$('code').value.trim();if(n&&c)join(n,c)};
+}
+function host(name){
+ if(peer)peer.destroy();
+ code=String(1000+Math.random()*9000|0);peer=new Peer('kvizsvoi-'+code);
+ peer.on('open',()=>{isHost=true;players={[pid]:{name,score:0}};G={phase:'lobby'};sync()});
+ peer.on('error',e=>{if(e.type==='unavailable-id')host(name);else if(!isHost)home('Нет связи с сервером, попробуйте ещё раз')});
+ peer.on('disconnected',()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1000));
+ peer.on('connection',c=>{let id;
+  c.on('data',m=>{
+   if(m.t==='join'){
+    if(!players[m.id]&&Object.keys(players).length>=10){c.send({t:'full'});return}
+    id=m.id;conns[id]=c;
+    players[id]=players[id]||{score:0};players[id].name=String(m.name).slice(0,16);sync();
+   }else if(m.t==='ans'&&id)answer(id,m.i,m.q);
+  });
+ });
+}
+function join(name,c){
+ if(peer)peer.destroy();
+ app.innerHTML='<h2>Подключаемся…</h2>';
+ peer=new Peer();
+ const fail=()=>home('Не удалось подключиться. Проверьте код и сеть (лучше общий Wi‑Fi).');
+ const t=setTimeout(fail,12000);
+ peer.on('error',()=>{clearTimeout(t);fail()});
+ peer.on('open',()=>{
+  conn=peer.connect('kvizsvoi-'+c,{reliable:true});
+  conn.on('open',()=>{clearTimeout(t);conn.send({t:'join',id:pid,name})});
+  conn.on('data',m=>{if(m.t==='full')home('В лобби уже 10 человек');else{if(!S||S.q!==m.q)my=null;S=m;code=m.code;draw()}});
+  conn.on('close',()=>home('Связь прервалась. Введите тот же код, очки сохранятся.'));
+ });
+}
+// --- логика игры (работает на телефоне админа) ---
+function sync(){
+ const show=G.phase==='reveal';
+ const s={t:'s',code,phase:G.phase,q:G.n,total:G.list&&G.list.length,time:G.left,
+  text:G.cur&&G.cur.text,opts:G.cur&&G.cur.opts,right:show?G.cur.right:null,
+  list:Object.entries(players).map(([id,p])=>({id,name:p.name,score:p.score,
+   done:G.ans?id in G.ans:false,ok:show&&G.ans[id]===G.cur.right}))};
+ Object.values(conns).forEach(c=>c.open&&c.send(s));
+ if(!S||S.q!==s.q)my=null;S=s;draw();
+}
+function start(){
+ const topics=[...document.querySelectorAll('[name=top]:checked')].map(x=>x.value);
+ const lv=+$('lv').value,count=+$('cnt').value;let pool=[];
+ topics.forEach(t=>BANK[t].forEach((arr,l)=>{if(lv<0||lv===l)arr.forEach(q=>pool.push([q,l+1]))}));
+ $('own').value.split('\n').filter(x=>x.split('|').length===5).forEach(q=>pool.push([q,2]));
+ if(!pool.length){alert('Выберите тему или добавьте свои вопросы');return}
+ G.list=mix(pool).slice(0,count);G.sec=+$('sec').value;G.n=-1;
+ Object.values(players).forEach(p=>p.score=0);next();
+}
+function next(){
+ G.n++;
+ if(G.n>=G.list.length){G.phase='end';sync();return}
+ const [line,pts]=G.list[G.n],[text,right,...wrong]=line.split('|'),opts=mix([right,...wrong]);
+ G.cur={text,opts,right:opts.indexOf(right),pts};G.ans={};G.phase='ask';
+ G.end=Date.now()+G.sec*1000;G.left=G.sec;clearInterval(tick);
+ tick=setInterval(()=>{const l=Math.max(0,Math.ceil((G.end-Date.now())/1000));
+  if(!l)reveal();else if(l!==G.left){G.left=l;sync()}},250);
+ sync();
+}
+function answer(id,i,q){
+ if(G.phase!=='ask'||q!==G.n||id in G.ans||Date.now()>G.end)return;
+ G.ans[id]=i;
+ if(Object.keys(players).every(p=>p in G.ans))reveal();else sync();
+}
+function reveal(){
+ clearInterval(tick);G.phase='reveal';
+ for(const id in G.ans)if(G.ans[id]===G.cur.right)players[id].score+=G.cur.pts;
+ sync();
+}
+// --- экраны ---
+function draw(){
+ const p=S.phase,names=S.list.map(x=>`<p>${esc(x.name)}</p>`).join('');
+ if(p==='lobby'){
+  if(isHost&&$('sec')){$('who').innerHTML=names;return}
+  app.innerHTML=`<p>Код лобби</p><div class="code">${esc(S.code)}</div><h2>Участники</h2><div id="who">${names}</div>`+
+  (isHost?`<h2>Настройки</h2>${Object.keys(BANK).map(t=>`<label><input type="checkbox" name="top" value="${t}" checked>${t}</label>`).join('')}
+  <label>Сложность<select id="lv"><option value="-1">Любая</option><option value="0">Легко</option><option value="1">Средне</option><option value="2">Сложно</option></select></label>
+  <label>Количество вопросов<input id="cnt" type="number" value="10" min="1" max="50"></label>
+  <label>Секунд на ответ<input id="sec" type="number" value="20" min="5" max="120"></label>
+  <label>Свои вопросы, по одному в строке<textarea id="own" rows="3" placeholder="Вопрос|верный|неверный|неверный|неверный"></textarea></label>
+  <button class="main" id="go">Начать игру</button>`:'<p>Ждём, когда админ начнёт игру.</p>');
+  if(isHost)$('go').onclick=start;return;
+ }
+ if(p==='end'){
+  app.innerHTML='<h1>Итоги</h1><table>'+[...S.list].sort((a,b)=>b.score-a.score).map((x,i,a)=>`<tr><td>${a.findIndex(y=>y.score===x.score)+1}. ${esc(x.name)}</td><td>${x.score}</td></tr>`).join('')+'</table>'+(isHost?'<button class="main" id="again">Сыграть ещё</button>':'');
+  if(isHost)$('again').onclick=()=>{G={phase:'lobby'};sync()};return;
+ }
+ const rev=p==='reveal';
+ const btns=S.opts.map((o,i)=>`<button data-i="${i}" class="${rev&&i===S.right?'ok':rev&&i===my?'bad':i===my?'sel':''}">${esc(o)}</button>`).join('');
+ const side=rev?'<b>Верно ответили:</b>'+(S.list.filter(x=>x.ok).map(x=>`<p>✅ ${esc(x.name)}</p>`).join('')||'<p>Никто</p>')
+  :`<b>Ответили: ${S.list.filter(x=>x.done).length}/${S.list.length}</b>`;
+ app.innerHTML=`<p>Вопрос ${S.q+1} из ${S.total}${rev?'':` · осталось ${S.time} с`}</p><h2>${esc(S.text)}</h2>
+ <div class="row"><div>${btns}</div><aside>${side}</aside></div>`+(rev&&isHost?'<button class="main" id="nx">Дальше</button>':'');
+ if($('nx'))$('nx').onclick=next;
+ app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+  if(rev||my!==null)return;my=+b.dataset.i;
+  if(isHost)answer(pid,my,S.q);else{conn.send({t:'ans',i:my,q:S.q});draw()}
+ });
+}
+home();
+</script></body></html>
