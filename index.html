@@ -20,7 +20,14 @@ label{display:block;margin-top:8px}label input[type=checkbox]{width:auto;margin-
 aside{width:30%;font-size:14px;overflow-wrap:anywhere}
 .code{font-size:56px;font-weight:800;letter-spacing:8px;text-align:center}
 table{width:100%;border-collapse:collapse}td{padding:10px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:700}
-</style></head><body><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
+body{min-height:100vh;font-size:clamp(16px,1.2vw + 12px,23px);background:linear-gradient(150deg,#8c72ff66,#38bdb044 50%,#ff8fb055) fixed,var(--bg);overflow-wrap:anywhere}
+main{max-width:36em;background:color-mix(in srgb,var(--card) 40%,transparent);backdrop-filter:blur(8px);border-radius:20px}
+input,select,textarea,button{background-color:color-mix(in srgb,var(--card) 60%,transparent)}
+.main{background-color:var(--acc)}.ok{background-color:var(--ok)}.bad{background-color:var(--bad)}
+h1{font-size:1.6em}h2{font-size:1.25em}aside{font-size:.82em}
+.code{font-size:clamp(40px,14vw,80px);letter-spacing:.1em}
+#snd{display:block;width:auto;margin:8px 8px 8px auto;font-size:.75em;padding:6px 12px}
+</style></head><body><button id="snd"></button><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
 <script>
 // Формат: вопрос|правильный|неверный|неверный|неверный. Уровни: легко, средне, сложно
 const BANK={
@@ -49,7 +56,7 @@ if(!pid){pid=Math.random().toString(36).slice(2);try{localStorage.pid=pid}catch(
 let conn,isHost=false,S=null,G,players={},conns={},tick,my=null,code;
 
 function home(msg){
- app.innerHTML=`<h1>Квиз для своих</h1><small>версия 4</small><p>${esc(msg||'')}</p>
+ app.innerHTML=`<h1>Квиз для своих</h1><small>версия 5</small><p>${esc(msg||'')}</p>
  <input id="nick" maxlength="16" placeholder="Ваш никнейм">
  <button class="main" id="mk">Создать лобби</button>
  <input id="code" inputmode="numeric" maxlength="5" placeholder="Код лобби">
@@ -60,10 +67,10 @@ function home(msg){
 // --- связь через публичный MQTT-сервер, без сторонних библиотек ---
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const enc=new TextEncoder(),dec=new TextDecoder();
-let link,beat;
+let link,beat,seq=0;
 function mqtt(url,topic,onmsg,onopen,onclose){
  const ws=new WebSocket(url,'mqtt');ws.binaryType='arraybuffer';
- let buf=[],ping,up=false,dead=false;
+ let buf=[],ping,up=false,dead=false,rx=Date.now();
  const str=x=>{const b=enc.encode(x);return [b.length>>8,b.length&255,...b]};
  const pack=(type,body)=>{const len=[];let n=body.length;do{let d=n%128;n=n/128|0;len.push(n?d|128:d)}while(n);ws.send(new Uint8Array([type,...len,...body]))};
  const end=e=>{if(dead)return;dead=true;clearTimeout(wait);clearInterval(ping);ws.close();onclose(up,e&&e.code)};
@@ -71,6 +78,7 @@ function mqtt(url,topic,onmsg,onopen,onclose){
  ws.onopen=()=>pack(16,[...str('MQTT'),4,2,0,60,...str('kv'+Math.random().toString(36).slice(2,12))]);
  ws.onclose=end;
  ws.onmessage=e=>{
+  rx=Date.now();
   buf.push(...new Uint8Array(e.data));
   for(;;){
    let i=1,len=0,mul=1,d;
@@ -78,7 +86,7 @@ function mqtt(url,topic,onmsg,onopen,onclose){
    if(buf.length<i+len)return;
    const type=buf[0]>>4,body=buf.splice(0,i+len).slice(i);
    if(type===2)pack(130,[0,1,...str(topic),0]);
-   else if(type===9){up=true;clearTimeout(wait);ping=setInterval(()=>pack(192,[]),30000);onopen()}
+   else if(type===9){up=true;clearTimeout(wait);ping=setInterval(()=>{if(Date.now()-rx>25000)end();else if(ws.readyState===1)pack(192,[])},8000);onopen()}
    else if(type===3){let m;try{m=JSON.parse(dec.decode(new Uint8Array(body.slice(2+body[0]*256+body[1]))))}catch(x){continue}onmsg(m)}
   }
  };
@@ -87,64 +95,78 @@ function mqtt(url,topic,onmsg,onopen,onclose){
   close(){dead=true;clearTimeout(wait);clearInterval(ping);ws.close()}};
 }
 const net=t=>$('net').textContent=t;
-function leave(){net('');clearInterval(beat);beat=null;clearInterval(tick);if(link)link.close();isHost=false;S=null;conns={};my=null}
-function host(name,b=0,room){
- if(!room){leave();app.innerHTML='<h2>Создаём лобби…</h2>';}
- const c=room||String(b+1)+(1000+Math.random()*9000|0),base='kvizsvoi/'+c;
- let heard=Date.now();clearInterval(beat);
- beat=setInterval(()=>{
-  if(isHost&&Object.keys(players).length>1&&Date.now()-heard>10000){heard=Date.now();net('Нет ответа от игроков, переподключаюсь… (v4)');link.close();host(name,b,c)}
- },2000);
- link=mqtt(BROKERS[b],base+'/h',m=>{
-  heard=Date.now();net('');
-  if(!m||typeof m.id!=='string'||!/^\w+$/.test(m.id))return;
+function leave(){net('');clearInterval(beat);clearInterval(tick);if(link)link.close();link=null;isHost=false;S=null;conns={};my=null}
+// все серверы сразу: пока жив хотя бы один, игра идёт
+function multi(topic,onmsg,onup){
+ let closed=false;const l=[];
+ const open=i=>{l[i]=mqtt(BROKERS[i],topic,m=>{if(!closed)onmsg(m)},()=>{if(!closed)onup()},()=>{if(!closed)setTimeout(()=>{if(!closed)open(i)},2000)})};
+ BROKERS.forEach((u,i)=>open(i));
+ return {get open(){return l.some(x=>x.open)},pub(t,m){l.forEach(x=>x.pub(t,m))},close(){closed=true;l.forEach(x=>x.close())}};
+}
+const awake=()=>{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};
+function host(name){
+ leave();awake();app.innerHTML='<h2>Создаём лобби…</h2>';
+ const c=String(10000+Math.random()*90000|0),base='kvizsvoi5/'+c,since=Date.now();
+ link=multi(base+'/h',m=>{
+  if(!isHost||!m||typeof m.id!=='string'||!/^\w+$/.test(m.id))return;
   const id=m.id;
   conns[id]={open:true,send:x=>link.pub(base+'/p/'+id,x)};
   if(m.t==='join'){
    if(!players[id]&&Object.keys(players).length>=10){conns[id].send({t:'full'});delete conns[id];return}
-   const name=String(m.name).slice(0,16);
-   if(players[id]&&players[id].name===name){conns[id].send(S);return}
-   players[id]=players[id]||{score:0};players[id].name=name;sync();
+   const n=String(m.name).slice(0,16);
+   if(players[id]&&players[id].name===n){conns[id].send(S);return}
+   players[id]=players[id]||{score:0};players[id].name=n;sync();
   }else if(m.t==='ans'&&players[id])answer(id,m.i,m.q);
- },()=>{
-  if(!isHost){isHost=true;code=c;players={[pid]:{name,score:0}};G={phase:'lobby'}}
-  sync();
- },up=>{
-  if(isHost)setTimeout(()=>host(name,b,c),2000);
-  else if(!up&&b+1<BROKERS.length)host(name,b+1);
-  else home('Нет связи с сервером, попробуйте ещё раз');
- });
+ },()=>{if(!isHost){isHost=true;code=c;players={[pid]:{name,score:0}};G={phase:'lobby'};sync()}});
+ beat=setInterval(()=>{
+  if(!isHost&&Date.now()-since>15000){leave();home('Нет связи с серверами, попробуйте ещё раз');return}
+  net(link.open?'':'Нет связи, переподключаюсь…');
+ },2000);
 }
 function join(name,c){
- leave();
- const b=+c[0]-1,base='kvizsvoi/'+c;
- if(!BROKERS[b]||c.length!==5){home('Неверный код');return}
+ leave();awake();
+ if(!/^\d{5}$/.test(c)){home('Код состоит из 5 цифр');return}
  app.innerHTML='<h2>Подключаемся…</h2>';
- let last='',seen=Date.now();
- const fail=msg=>{leave();home(msg)};
- const hello=()=>link.pub(base+'/h',{t:'join',id:pid,name});
- let retry,tried=0;
- const connect=()=>{const l=link=mqtt(BROKERS[b],base+'/p/'+pid,m=>{
-  if(m.t==='full'){fail('В лобби уже 10 человек');return}
+ const base='kvizsvoi5/'+c;
+ let seen=Date.now(),lastN=0;
+ const hello=()=>{if(link)link.pub(base+'/h',{t:'join',id:pid,name})};
+ link=multi(base+'/p/'+pid,m=>{
+  if(m.t==='full'){leave();home('В лобби уже 10 человек');return}
   seen=Date.now();net('');
-  const j=JSON.stringify(m);if(j===last)return;last=j;
+  if(!(m.n>lastN))return;lastN=m.n;
   if(!S||S.q!==m.q)my=null;S=m;code=m.code;draw();
- },hello,(up,why)=>{net('Обрыв связи (v4, сервер '+(b+1)+', код '+(why||'нет')+'), переподключаюсь…');clearTimeout(retry);retry=setTimeout(()=>{if(link===l&&beat===timer)connect()},1500)})};
- connect();
+ },hello);
  conn={send:x=>link.pub(base+'/h',{...x,id:pid})};
- const timer=beat=setInterval(()=>{
+ beat=setInterval(()=>{
   const quiet=Date.now()-seen;
-  if(!S&&quiet>30000){fail('Лобби не отвечает. Проверьте код и экран админа.');return}
-  if(quiet>9000){net('Админ не отвечает '+Math.round(quiet/1000)+' с (v4, сервер '+(b+1)+')');
-   if(Date.now()-tried>9000){tried=Date.now();link.close();connect()}}
+  if(!S&&quiet>20000){leave();home('Лобби не отвечает. Проверьте код и экран админа.');return}
+  if(quiet>9000)net(link.open?'Админ не отвечает, ждём…':'Нет связи, переподключаюсь…');
   hello();
   if(S&&S.phase==='ask'&&my!==null&&!(S.list.find(x=>x.id===pid)||{}).done)conn.send({t:'ans',i:my,q:S.q});
- },3000);
+ },2500);
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&link)awake()});
+// --- тихая мелодия, у каждого своя кнопка ---
+let ac,note=0,mute=false;try{mute=localStorage.mute==='1'}catch(e){}
+const TUNE=[262,330,392,440,392,330,294,0,262,294,330,392,330,294,262,0];
+function music(){
+ if(ac){ac.resume();return}
+ const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();
+ setInterval(()=>{
+  const f=TUNE[note++%TUNE.length];if(mute||!f||document.hidden||ac.state!=='running')return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.08);g.gain.linearRampToValueAtTime(0,t+1);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1.05);
+ },600);
+}
+const label=()=>$('snd').textContent=mute?'🔇 Музыка выкл.':'🎵 Музыка вкл.';
+label();
+$('snd').onclick=()=>{mute=!mute;try{localStorage.mute=mute?'1':'0'}catch(e){}music();label()};
+document.addEventListener('click',music);
 // --- логика игры (работает на телефоне админа) ---
 function sync(){
  const show=G.phase==='reveal';
- const s={t:'s',code,phase:G.phase,q:G.n,total:G.list&&G.list.length,time:G.left,
+ const s={t:'s',n:++seq,code,phase:G.phase,q:G.n,total:G.list&&G.list.length,time:G.left,
   text:G.cur&&G.cur.text,opts:G.cur&&G.cur.opts,right:show?G.cur.right:null,
   list:Object.entries(players).map(([id,p])=>({id,name:p.name,score:p.score,
    done:G.ans?id in G.ans:false,ok:show&&G.ans[id]===G.cur.right}))};
