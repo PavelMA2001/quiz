@@ -86,7 +86,7 @@ function mqtt(url,topic,onmsg,onopen,onclose){
   pub(t,m){if(this.open)pack(48,[...str(t),...enc.encode(JSON.stringify(m))])},
   close(){dead=true;clearTimeout(wait);clearInterval(ping);ws.close()}};
 }
-function leave(){clearInterval(beat);clearInterval(tick);if(link)link.close();isHost=false;S=null;conns={};my=null}
+function leave(){clearInterval(beat);beat=null;clearInterval(tick);if(link)link.close();isHost=false;S=null;conns={};my=null}
 function host(name,b=0,room){
  if(!room){leave();app.innerHTML='<h2>Создаём лобби…</h2>';}
  const c=room||String(b+1)+(1000+Math.random()*9000|0),base='kvizsvoi/'+c;
@@ -117,15 +117,17 @@ function join(name,c){
  let last='',seen=Date.now();
  const fail=msg=>{leave();home(msg)};
  const hello=()=>link.pub(base+'/h',{t:'join',id:pid,name});
- link=mqtt(BROKERS[b],base+'/p/'+pid,m=>{
+ let retry;
+ const connect=()=>{const l=link=mqtt(BROKERS[b],base+'/p/'+pid,m=>{
   if(m.t==='full'){fail('В лобби уже 10 человек');return}
   seen=Date.now();
   const j=JSON.stringify(m);if(j===last)return;last=j;
   if(!S||S.q!==m.q)my=null;S=m;code=m.code;draw();
- },hello,()=>fail('Связь прервалась. Введите тот же код, очки сохранятся.'));
+ },hello,()=>{clearTimeout(retry);retry=setTimeout(()=>{if(link===l&&beat===timer)connect()},1500)})};
+ connect();
  conn={send:x=>link.pub(base+'/h',{...x,id:pid})};
- beat=setInterval(()=>{
-  if(Date.now()-seen>(S?30000:12000)){fail('Лобби не отвечает. Проверьте код и экран админа.');return}
+ const timer=beat=setInterval(()=>{
+  if(Date.now()-seen>(S?90000:20000)){fail('Лобби не отвечает. Проверьте код и экран админа.');return}
   hello();
   if(S&&S.phase==='ask'&&my!==null&&!(S.list.find(x=>x.id===pid)||{}).done)conn.send({t:'ans',i:my,q:S.q});
  },3000);
