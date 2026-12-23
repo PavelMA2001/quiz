@@ -32,6 +32,7 @@ footer{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 .media svg{height:min(17vh,140px)}
 #gear{position:absolute;left:10px;top:10px;width:2.8em;height:2.8em;padding:0;margin:0;border-radius:50%}
 #panel{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:16px max(16px,calc(50% - 300px))}
+.pk{display:flex;gap:8px}.pk button+button{width:auto}
 </style></head><body><button id="gear" aria-label="Настройки" hidden>⚙️</button><div id="panel" hidden></div><button id="snd"></button><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
 <script>
 // Формат: вопрос|правильный|неверный|неверный|неверный. Уровни: легко, средне, сложно
@@ -60,7 +61,7 @@ let pid;try{pid=localStorage.pid}catch(e){}
 if(!pid){pid=Math.random().toString(36).slice(2);try{localStorage.pid=pid}catch(e){}}
 let conn,isHost=false,S=null,G,players={},conns={},tick,my=null,code;
 
-const VER='6.02';
+const VER='6.03';
 function home(msg){
  document.body.classList.remove('hurry');
  app.innerHTML=`<h1>Квиз для своих</h1><p>${esc(msg||'')}</p>
@@ -156,7 +157,7 @@ function mqtt(url,topic,onmsg,onopen,onclose){
   close(){dead=true;clearTimeout(wait);clearInterval(ping);ws.close()}};
 }
 const net=t=>$('net').textContent=t;
-function leave(){net('');$('gear').hidden=true;$('panel').hidden=true;clearInterval(beat);clearInterval(tick);if(link)link.close();link=null;isHost=false;S=null;conns={};my=null}
+function leave(){net('');$('gear').hidden=true;$('panel').hidden=true;$('panel').innerHTML='';clearInterval(beat);clearInterval(tick);if(link)link.close();link=null;isHost=false;S=null;conns={};my=null}
 // все серверы сразу: пока жив хотя бы один, игра идёт
 function multi(topic,onmsg,onup){
  let closed=false;const l=[];
@@ -177,6 +178,9 @@ function host(name){
    const n=String(m.name).slice(0,16);
    if(players[id]&&players[id].name===n){conns[id].send(S);return}
    players[id]=players[id]||{score:0};players[id].name=n;sync();
+  }else if(m.t==='pack'&&players[id]){
+   const n=String(m.name).slice(0,30),x=String(m.text).slice(0,30000);
+   if(applyPack(n,x)){conns[id].send({t:'ok'});refreshLobby()}
   }else if(m.t==='ans'&&players[id])answer(id,m.i,m.q);
  },()=>{if(!isHost){isHost=true;code=c;players={[pid]:{name,score:0}};G={phase:'lobby'};sync()}});
  beat=setInterval(()=>{
@@ -194,6 +198,7 @@ function join(name,c){
  link=multi(base+'/p/'+pid,m=>{
   if(m.t==='full'){leave();home('В лобби уже 10 человек');return}
   seen=Date.now();net('');
+  if(m.t==='ok'){if(sent){sent=false;alert('Админ получил ваш пак')}return}
   if(!(m.n>lastN))return;lastN=m.n;
   if(!S||S.q!==m.q)my=null;S=m;code=m.code;draw();
  },hello);
@@ -247,9 +252,67 @@ function sync(){
  if(!S||S.q!==s.q)my=null;S=s;draw();
 }
 let cfg,used=new Set();
+// --- свои паки: хранятся на устройстве, игроки могут отправить их админу ---
+let packs={},draft={name:'',text:''},sent=false;
+try{packs=JSON.parse(localStorage.packs||'{}')}catch(e){}
+const savePacks=()=>{try{localStorage.packs=JSON.stringify(packs)}catch(e){alert('Не удалось сохранить пак в этом браузере, скачайте файл')}};
+function applyPack(name,text){
+ const t='★ '+name,b=[[],[],[]];let l=1,n=0;
+ text.split('\n').forEach(x=>{x=x.trim();const h=['легко','средне','сложно'].indexOf(x.replace(/[#:]/g,'').trim().toLowerCase());
+  if(h>=0){l=h;return}
+  const p=x.split('|');if((p.length===5||p.length===6)&&p.slice(0,5).every(v=>v.trim())){b[l].push(x);n++}});
+ if(!n)return 0;
+ BANK[t]=b;if(cfg&&!cfg.topics.includes(t))cfg.topics.push(t);return n;
+}
+const closePanel=()=>{$('panel').hidden=true;$('panel').innerHTML=''};
+function refreshLobby(){if(isHost&&G.phase==='lobby'&&$('go')){readCfg();app.innerHTML='';draw()}}
+function packPanel(){
+ const inp=(id,ph)=>`<input id="${id}" placeholder="${ph}">`;
+ $('panel').hidden=false;
+ $('panel').innerHTML=`<h2>Мои паки</h2>${Object.keys(packs).map((n,i)=>`<div class="pk"><button data-ed="${i}">✏️ ${esc(n)}</button><button data-del="${i}">🗑</button></div>`).join('')}
+ <input id="pname" maxlength="30" placeholder="Название темы" value="${esc(draft.name)}">
+ ${inp('pq','Вопрос')}${inp('p0','✅ Правильный ответ')}${inp('p1','Неверный ответ 1')}${inp('p2','Неверный ответ 2')}${inp('p3','Неверный ответ 3')}
+ ${inp('pm','Ссылка на картинку, музыку, видео (не обязательно)')}
+ <select id="pl"><option>легко</option><option selected>средне</option><option>сложно</option></select>
+ <button id="padd">➕ Добавить вопрос</button>
+ <label>Вопросы пака (можно править или вставить сразу списком)<textarea id="ptext" rows="8">${esc(draft.text)}</textarea></label>
+ <label>Загрузить пак из файла .txt<input id="pfile" type="file" accept=".txt,text/plain"></label>
+ <button class="main" id="psave">${isHost?'Сохранить пак':'Сохранить и отправить админу'}</button>
+ <button id="pdown">⬇️ Скачать файлом</button><button id="pclose">Закрыть</button>`;
+ const keep=()=>draft={name:$('pname').value,text:$('ptext').value};
+ $('pname').oninput=$('ptext').oninput=keep;
+ $('padd').onclick=()=>{
+  const v=['pq','p0','p1','p2','p3','pm'].map(i=>$(i).value.replace(/[|\n]/g,' ').trim());
+  if(v.slice(0,5).some(x=>!x)){alert('Заполните вопрос и все 4 ответа');return}
+  if(!v[5])v.pop();
+  $('ptext').value+=($('ptext').value?'\n':'')+$('pl').value+'\n'+v.join('|');
+  ['pq','p0','p1','p2','p3','pm'].forEach(i=>$(i).value='');keep();$('pq').focus();
+ };
+ $('pfile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
+  const m=t.match(/^\uFEFF?\s*тема\s*:\s*(.+)/i);
+  $('pname').value=(m?m[1]:f.name.replace(/\.txt$/i,'')).trim().slice(0,30);$('ptext').value=m?t.slice(m[0].length).trim():t;keep()})};
+ $('psave').onclick=()=>{
+  keep();const name=draft.name.trim().slice(0,30),text=draft.text;
+  if(!name||text.length>30000){alert(name?'Пак слишком большой, разделите его':'Введите название темы');return}
+  const n=applyPack(name,text);
+  if(!n){alert('Нет ни одного правильно оформленного вопроса');return}
+  packs[name]=text;savePacks();draft={name:'',text:''};closePanel();
+  if(isHost){refreshLobby();alert('Сохранено вопросов: '+n)}else{sent=true;conn.send({t:'pack',name,text})}
+ };
+ $('pdown').onclick=()=>{keep();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Тема: '+draft.name+'\n'+draft.text],{type:'text/plain'}));a.download=(draft.name||'pack')+'.txt';a.click()};
+ $('pclose').onclick=closePanel;
+ $('panel').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const n=Object.keys(packs)[b.dataset.ed];draft={name:n,text:packs[n]};packPanel()});
+ $('panel').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+  if(b.textContent!=='Удалить?'){b.textContent='Удалить?';return}
+  const n=Object.keys(packs)[b.dataset.del];delete packs[n];delete BANK['★ '+n];
+  if(cfg)cfg.topics=cfg.topics.filter(t=>t!=='★ '+n);savePacks();refreshLobby();packPanel();
+ });
+}
+Object.entries(packs).forEach(([n,t])=>applyPack(n,t));
+
 function fields(){
  cfg=cfg||{topics:Object.keys(BANK),lv:-1,cnt:10,sec:20,own:''};
- return Object.keys(BANK).map(t=>`<label><input type="checkbox" name="top" value="${t}" ${cfg.topics.includes(t)?'checked':''}>${t}</label>`).join('')+
+ return Object.keys(BANK).map(t=>`<label><input type="checkbox" name="top" value="${esc(t)}" ${cfg.topics.includes(t)?'checked':''}>${esc(t)}</label>`).join('')+
  `<label>Сложность<select id="lv">${['Любая','Легко','Средне','Сложно'].map((n,i)=>`<option value="${i-1}" ${cfg.lv===i-1?'selected':''}>${n}</option>`).join('')}</select></label>
  <label>Вопросов в раунде<input id="cnt" type="number" min="1" max="100" value="${cfg.cnt}"></label>
  <label>Секунд на ответ<input id="sec" type="number" min="5" max="120" value="${cfg.sec}"></label>
@@ -274,11 +337,12 @@ function round(){
 }
 function start(){readCfg();round()}
 $('gear').onclick=()=>{
- $('panel').innerHTML=`<h2>Настройки</h2>${fields()}<button class="main" id="save">Сохранить</button><button id="cancel">Отмена</button>`;
+ $('panel').innerHTML=`<h2>Настройки</h2>${fields()}<button class="main" id="save">Сохранить</button><button id="tolobby">Выйти в лобби</button><button id="cancel">Отмена</button>`;
  $('panel').hidden=false;
- $('cancel').onclick=()=>$('panel').hidden=true;
+ $('cancel').onclick=closePanel;
+ $('tolobby').onclick=()=>{readCfg();closePanel();clearInterval(tick);G={phase:'lobby'};sync()};
  $('save').onclick=()=>{
-  readCfg();$('panel').hidden=true;
+  readCfg();closePanel();
   if(G.phase==='end')return;
   G.list=G.list.slice(0,G.n+1).concat(mix(pool()).slice(0,Math.max(0,cfg.cnt-G.n-1)));sync();
  };
@@ -307,11 +371,13 @@ function reveal(){
 // --- экраны ---
 function draw(){
  const p=S.phase,names=S.list.map(x=>`<p>${esc(x.name)}</p>`).join('');
+ if(!isHost&&p!=='lobby'&&!$('panel').hidden)closePanel();
  if(p==='lobby'){
   if(isHost&&$('sec')){$('who').innerHTML=names;return}
   app.innerHTML=`<p>Код лобби</p><div class="code">${esc(S.code)}</div><h2>Участники</h2><div id="who">${names}</div>`+
   (isHost?`<h2>Настройки</h2>${fields()}
-  <button class="main" id="go">Начать игру</button>`:'<p>Ждём, когда админ начнёт игру.</p>');
+  <button class="main" id="go">Начать игру</button>`:'<p>Ждём, когда админ начнёт игру.</p>')+'<button id="packs">📦 Мои паки вопросов</button>';
+  $('packs').onclick=packPanel;duck(false);document.body.classList.remove('hurry');$('gear').hidden=true;
   if(isHost)$('go').onclick=start;return;
  }
  if(p!=='ask')document.body.classList.remove('hurry');
