@@ -28,7 +28,11 @@ footer{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 .ans button,.sel{border:3px solid var(--line)}.ans .sel{border-color:var(--acc)}
 #cnt2{min-height:1.4em}.media{text-align:center}.media:not(:empty){margin-bottom:12px}
 .media svg,.media img,.media video{width:auto;max-width:100%;height:min(28vh,240px)}.media audio{width:100%}.emo{font-size:clamp(44px,13vw,80px)}
-</style></head><body><button id="snd"></button><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
+[hidden]{display:none!important}
+.media svg{height:min(17vh,140px)}
+#gear{position:absolute;left:10px;top:10px;width:2.8em;height:2.8em;padding:0;margin:0;border-radius:50%}
+#panel{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--bg);padding:16px max(16px,calc(50% - 300px))}
+</style></head><body><button id="gear" aria-label="Настройки" hidden>⚙️</button><div id="panel" hidden></div><button id="snd"></button><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
 <script>
 // Формат: вопрос|правильный|неверный|неверный|неверный. Уровни: легко, средне, сложно
 const BANK={
@@ -56,7 +60,7 @@ let pid;try{pid=localStorage.pid}catch(e){}
 if(!pid){pid=Math.random().toString(36).slice(2);try{localStorage.pid=pid}catch(e){}}
 let conn,isHost=false,S=null,G,players={},conns={},tick,my=null,code;
 
-const VER='6.01';
+const VER='6.02';
 function home(msg){
  document.body.classList.remove('hurry');
  app.innerHTML=`<h1>Квиз для своих</h1><p>${esc(msg||'')}</p>
@@ -83,6 +87,24 @@ add('Природа',2,'Какое млекопитающее откладыва
 add('Спорт',0,'Сколько футболистов одной команды на поле?|11|10|9|12','В каком виде спорта есть шайба?|Хоккей|Поло|Гольф|Кёрлинг');
 add('Спорт',1,'Как часто проводят летние Олимпийские игры?|Раз в 4 года|Раз в 2 года|Раз в 3 года|Раз в 5 лет','Длина марафона, км?|42,195|40|45,5|38,2');
 add('Спорт',2,'Где прошли первые современные Олимпийские игры?|Афины|Париж|Лондон|Рим','Сколько клеток на шахматной доске?|64|81|100|49');
+add('Наука',0,'Сколько планет в Солнечной системе?|8|9|7|10','Какой орган перекачивает кровь?|Сердце|Печень|Лёгкие|Почки');
+add('Наука',1,'Какой витамин образуется в коже под солнцем?|D|C|A|B12','Что измеряют в герцах?|Частоту|Силу|Мощность|Давление');
+add('Наука',2,'Кто открыл пенициллин?|Флеминг|Пастер|Кох|Мечников','Сколько пар оснований в витке B-формы ДНК (около)?|10,5|3,6|20|7');
+add('История',0,'Где построили пирамиды Гизы?|В Египте|В Греции|В Мексике|В Ираке','Кто открыл Америку в 1492 году?|Колумб|Магеллан|Кук|Васко да Гама');
+add('История',1,'В каком году Москва впервые упомянута в летописи?|1147|988|1240|1380','Кто был первым президентом США?|Вашингтон|Линкольн|Джефферсон|Франклин');
+add('История',2,'В каком году пал Константинополь?|1453|1204|1492|1380','Кто основал Московский университет вместе с Шуваловым?|Ломоносов|Менделеев|Татищев|Державин');
+add('География',0,'На каком материке находится Бразилия?|Южная Америка|Африка|Азия|Австралия','Столица Франции?|Париж|Лион|Марсель|Ницца');
+add('География',1,'Самая длинная река Европы?|Волга|Дунай|Днепр|Рейн','Столица Канады?|Оттава|Торонто|Монреаль|Ванкувер');
+add('География',2,'Самое маленькое государство мира?|Ватикан|Монако|Науру|Сан-Марино','Столица Монголии?|Улан-Батор|Астана|Бишкек|Тхимпху');
+add('Кино и книги',0,'Где живёт Гарри Поттер до Хогвартса?|В чулане под лестницей|На чердаке|В подвале|В гараже','Кто написал «Муму»?|Тургенев|Чехов|Толстой|Куприн');
+add('Кино и книги',1,'Кто снял «Бриллиантовую руку»?|Гайдай|Рязанов|Меньшов|Захаров','Кто написал «Двенадцать стульев»?|Ильф и Петров|Стругацкие|Зощенко|Булгаков');
+add('Кино и книги',2,'Кто написал роман «1984»?|Оруэлл|Хаксли|Брэдбери|Замятин','Кто снял «Семь самураев»?|Куросава|Одзу|Миядзаки|Китано');
+add('Природа',0,'Кто из них меняет цвет кожи?|Хамелеон|Ёж|Бобр|Крот');
+add('Природа',2,'Сколько камер в сердце лягушки?|3|2|4|1');
+add('Спорт',0,'Каким мячом играют в регби?|Овальным|Круглым|Плоским|Кубическим');
+add('Еда',0,'Из чего делают изюм?|Из винограда|Из сливы|Из абрикоса|Из инжира','Родина пиццы?|Италия|Греция|Испания|Франция','Главный овощ в борще, дающий цвет?|Свёкла|Морковь|Томат|Капуста');
+add('Еда',1,'Из чего делают тофу?|Из соевых бобов|Из риса|Из молока|Из нута','Основа соуса гуакамоле?|Авокадо|Горошек|Кабачок|Огурец','Самая дорогая пряность по весу?|Шафран|Ваниль|Корица|Кардамон');
+add('Еда',2,'Какое вещество делает перец чили острым?|Капсаицин|Пиперин|Ментол|Кофеин','Из какого молока делают настоящую моцареллу ди буфала?|Буйволиного|Козьего|Овечьего|Верблюжьего');
 function picture(m){
  if(m.startsWith('e:'))return `<div class="emo">${esc(m.slice(2))}</div>`;
  if(m.startsWith('m:'))return '<button id="tune">▶ Прослушать мелодию</button>';
@@ -99,8 +121,9 @@ function picture(m){
 }
 function playTune(notes){
  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=ac||new A();ac.resume();
- const list=notes.split(' ').map(Number);quiet=Date.now()+list.length*330+1500;
- list.forEach((n,i)=>n&&setTimeout(()=>key(n,.2,1),i*330));
+ const list=notes.split(' ').map(Number),wait=playing?900:0,b=$('tune');duck(true);b.disabled=true;
+ setTimeout(()=>b.disabled=false,wait+list.length*330+600);
+ list.forEach((n,i)=>n&&setTimeout(()=>{if($('tune')===b)key(n,.2,1)},wait+i*330));
 }
 // --- связь через публичный MQTT-сервер, без сторонних библиотек ---
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
@@ -133,7 +156,7 @@ function mqtt(url,topic,onmsg,onopen,onclose){
   close(){dead=true;clearTimeout(wait);clearInterval(ping);ws.close()}};
 }
 const net=t=>$('net').textContent=t;
-function leave(){net('');clearInterval(beat);clearInterval(tick);if(link)link.close();link=null;isHost=false;S=null;conns={};my=null}
+function leave(){net('');$('gear').hidden=true;$('panel').hidden=true;clearInterval(beat);clearInterval(tick);if(link)link.close();link=null;isHost=false;S=null;conns={};my=null}
 // все серверы сразу: пока жив хотя бы один, игра идёт
 function multi(topic,onmsg,onup){
  let closed=false;const l=[];
@@ -187,18 +210,20 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&link)awak
 // --- фортепиано по кнопке ---
 let ac,playing=false,step=0,timer,quiet=0;
 const hz=n=>440*Math.pow(2,(n-69)/12);
-function key(n,vol,len){
- const t=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
+let bg,low=false;
+function duck(x){low=x;if(bg)bg.gain.setTargetAtTime(x?0:1,ac.currentTime,.45)}
+function key(n,vol,len,out){
+ const t=ac.currentTime,g=ac.createGain();g.connect(out||ac.destination);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);
  [1,.4,.18,.08].forEach((a,i)=>{const o=ac.createOscillator(),h=ac.createGain();o.frequency.value=hz(n)*(i+1)*(1+i*.001);h.gain.value=a;o.connect(h);h.connect(g);o.start(t);o.stop(t+len/(i*.5+1))});
 }
 const CHORDS=[[48,55,64],[45,52,60],[41,48,57],[43,50,59]];
 const SONG=[76,0,79,76,74,0,72,0, 72,0,76,72,69,0,0,0, 69,0,72,77,76,0,72,0, 74,0,71,74,79,0,0,0];
 function play(){
- if(Date.now()<quiet)return;
+ if(!bg){bg=ac.createGain();bg.connect(ac.destination);bg.gain.value=low?0:1}
  const i=step%32,c=CHORDS[i>>3];
- key(c[[0,1,2,1][i%4]],.07,1.6);
- if(SONG[i])key(SONG[i],.1,1.8);
+ key(c[[0,1,2,1][i%4]],.07,1.6,bg);
+ if(SONG[i])key(SONG[i],.1,1.8,bg);
  step++;
 }
 function beep(){if(!playing)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.value=1500;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.08)}
@@ -221,19 +246,48 @@ function sync(){
  Object.values(conns).forEach(c=>c.open&&c.send(s));
  if(!S||S.q!==s.q)my=null;S=s;draw();
 }
-function start(){
- const topics=[...document.querySelectorAll('[name=top]:checked')].map(x=>x.value);
- const lv=+$('lv').value,count=+$('cnt').value;let pool=[];
- topics.forEach(t=>BANK[t].forEach((arr,l)=>{if(lv<0||lv===l)arr.forEach(q=>pool.push([q,l+1]))}));
- $('own').value.split('\n').filter(x=>[5,6].includes(x.split('|').length)).forEach(q=>pool.push([q,2]));
- if(!pool.length){alert('Выберите тему или добавьте свои вопросы');return}
- G.list=mix(pool).slice(0,count);G.sec=+$('sec').value;G.n=-1;
- Object.values(players).forEach(p=>p.score=0);next();
+let cfg,used=new Set();
+function fields(){
+ cfg=cfg||{topics:Object.keys(BANK),lv:-1,cnt:10,sec:20,own:''};
+ return Object.keys(BANK).map(t=>`<label><input type="checkbox" name="top" value="${t}" ${cfg.topics.includes(t)?'checked':''}>${t}</label>`).join('')+
+ `<label>Сложность<select id="lv">${['Любая','Легко','Средне','Сложно'].map((n,i)=>`<option value="${i-1}" ${cfg.lv===i-1?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Вопросов в раунде<input id="cnt" type="number" min="1" max="100" value="${cfg.cnt}"></label>
+ <label>Секунд на ответ<input id="sec" type="number" min="5" max="120" value="${cfg.sec}"></label>
+ <label>Свои вопросы, по одному в строке<textarea id="own" rows="3" placeholder="Вопрос|верный|неверный|неверный|неверный">${esc(cfg.own)}</textarea></label>`;
 }
+function readCfg(){
+ cfg={topics:[...document.querySelectorAll('[name=top]:checked')].map(x=>x.value),lv:+$('lv').value,
+  cnt:Math.max(1,+$('cnt').value||10),sec:Math.min(120,Math.max(5,+$('sec').value||20)),own:$('own').value};
+}
+function pool(){
+ const p=[];
+ cfg.topics.forEach(t=>BANK[t].forEach((arr,l)=>{if(cfg.lv<0||cfg.lv===l)arr.forEach(q=>p.push([q,l+1]))}));
+ cfg.own.split('\n').filter(x=>[5,6].includes(x.split('|').length)).forEach(q=>p.push([q,2]));
+ return p.filter(x=>!used.has(x[0]));
+}
+function round(){
+ let p=pool();
+ if(!p.length&&used.size){used.clear();p=pool();if(p.length)alert('Новые вопросы по этим настройкам закончились, начинаем заново')}
+ if(!p.length){alert('Выберите тему или добавьте свои вопросы');return}
+ G.list=mix(p).slice(0,cfg.cnt);G.n=-1;
+ Object.values(players).forEach(x=>x.score=0);next();
+}
+function start(){readCfg();round()}
+$('gear').onclick=()=>{
+ $('panel').innerHTML=`<h2>Настройки</h2>${fields()}<button class="main" id="save">Сохранить</button><button id="cancel">Отмена</button>`;
+ $('panel').hidden=false;
+ $('cancel').onclick=()=>$('panel').hidden=true;
+ $('save').onclick=()=>{
+  readCfg();$('panel').hidden=true;
+  if(G.phase==='end')return;
+  G.list=G.list.slice(0,G.n+1).concat(mix(pool()).slice(0,Math.max(0,cfg.cnt-G.n-1)));sync();
+ };
+};
 function next(){
  G.n++;
  if(G.n>=G.list.length){G.phase='end';sync();return}
- const [line,pts]=G.list[G.n],[text,right,w1,w2,w3,media]=line.split('|'),opts=mix([right,w1,w2,w3]);
+ const [line,pts]=G.list[G.n];used.add(line);G.sec=cfg.sec;
+ const [text,right,w1,w2,w3,media]=line.split('|'),opts=mix([right,w1,w2,w3]);
  G.cur={text,opts,media,right:opts.indexOf(right),pts};G.ans={};G.phase='ask';
  G.end=Date.now()+G.sec*1000;G.left=G.sec;clearInterval(tick);
  tick=setInterval(()=>{const l=Math.max(0,Math.ceil((G.end-Date.now())/1000));
@@ -256,26 +310,25 @@ function draw(){
  if(p==='lobby'){
   if(isHost&&$('sec')){$('who').innerHTML=names;return}
   app.innerHTML=`<p>Код лобби</p><div class="code">${esc(S.code)}</div><h2>Участники</h2><div id="who">${names}</div>`+
-  (isHost?`<h2>Настройки</h2>${Object.keys(BANK).map(t=>`<label><input type="checkbox" name="top" value="${t}" checked>${t}</label>`).join('')}
-  <label>Сложность<select id="lv"><option value="-1">Любая</option><option value="0">Легко</option><option value="1">Средне</option><option value="2">Сложно</option></select></label>
-  <label>Количество вопросов<input id="cnt" type="number" value="10" min="1" max="50"></label>
-  <label>Секунд на ответ<input id="sec" type="number" value="20" min="5" max="120"></label>
-  <label>Свои вопросы, по одному в строке<textarea id="own" rows="3" placeholder="Вопрос|верный|неверный|неверный|неверный"></textarea></label>
+  (isHost?`<h2>Настройки</h2>${fields()}
   <button class="main" id="go">Начать игру</button>`:'<p>Ждём, когда админ начнёт игру.</p>');
   if(isHost)$('go').onclick=start;return;
  }
  if(p!=='ask')document.body.classList.remove('hurry');
+ $('gear').hidden=!isHost||p==='lobby';
  if(p==='end'){
+  duck(false);
   const r=[...S.list].sort((a,b)=>b.score-a.score);
   app.innerHTML='<h1>Итоги</h1><table>'+r.map(x=>{const place=r.findIndex(y=>y.score===x.score)+1;return `<tr class="${place===1?'win':''}"><td>${place===1?'👑':place+'.'} ${esc(x.name)}</td><td>${x.score}</td></tr>`}).join('')+'</table>'+(isHost?'<button class="main" id="again">Сыграть ещё</button>':'');
-  if(isHost)$('again').onclick=()=>{G={phase:'lobby'};sync()};return;
+  if(isHost)$('again').onclick=round;return;
  }
  const rev=p==='reveal',hurry=!rev&&S.time<=5&&my===null;
  document.body.classList.toggle('hurry',hurry);
  if(hurry&&ticked!==S.q+':'+S.time){ticked=S.q+':'+S.time;beep()}
- const sig=[S.code,S.q,S.text].join('|');
+ const sig=[S.code,S.q,S.text,S.total].join('|');
+ duck(p==='ask'&&!!S.media&&S.media.startsWith('m:'));
  if(sig!==drawn||!$('left')){
-  drawn=sig;quiet=0;
+  drawn=sig;
   app.innerHTML=`<div class="top"><span>Вопрос ${S.q+1} из ${S.total}</span><span id="left"></span></div><div class="bar"><i id="fill"></i></div><h2>${esc(S.text)}</h2><div class="media">${S.media?picture(S.media):''}</div><div class="ans">${S.opts.map((o,i)=>`<button data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="top" id="cnt2"></p>`+(isHost?'<button class="main" id="nx">Дальше</button>':'');
   if($('nx'))$('nx').onclick=next;
   if($('tune'))$('tune').onclick=()=>playTune(S.media.slice(2));
