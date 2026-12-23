@@ -25,6 +25,9 @@ body.hurry::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
 @keyframes p{0%,100%{opacity:.15}40%{opacity:.9}}
 @media(prefers-reduced-motion:reduce){body.hurry::after{animation:none;opacity:.7}}
 footer{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-size:.7em;opacity:.7;margin-top:auto;padding-top:24px}footer div{text-align:right}
+.ans button,.sel{border:3px solid var(--line)}.ans .sel{border-color:var(--acc)}
+#cnt2{min-height:1.4em}.media{text-align:center}.media:not(:empty){margin-bottom:12px}
+.media svg,.media img,.media video{width:auto;max-width:100%;height:min(28vh,240px)}.media audio{width:100%}.emo{font-size:clamp(44px,13vw,80px)}
 </style></head><body><button id="snd"></button><div id="net" style="text-align:center;color:var(--bad);font-size:14px;padding:4px"></div><main id="app"></main>
 <script>
 // Формат: вопрос|правильный|неверный|неверный|неверный. Уровни: легко, средне, сложно
@@ -53,7 +56,7 @@ let pid;try{pid=localStorage.pid}catch(e){}
 if(!pid){pid=Math.random().toString(36).slice(2);try{localStorage.pid=pid}catch(e){}}
 let conn,isHost=false,S=null,G,players={},conns={},tick,my=null,code;
 
-const VER='6.00';
+const VER='6.01';
 function home(msg){
  document.body.classList.remove('hurry');
  app.innerHTML=`<h1>Квиз для своих</h1><p>${esc(msg||'')}</p>
@@ -63,6 +66,41 @@ function home(msg){
  <button id="jn">Подключиться</button><footer><span>V ${VER}</span><div>Created by Pashok<br>pasha.mutovkin2001@gmail.com</div></footer>`;
  $('mk').onclick=()=>{const n=$('nick').value.trim();if(n)host(n)};
  $('jn').onclick=()=>{const n=$('nick').value.trim(),c=$('code').value.trim();if(n&&c)join(n,c)};
+}
+// --- дополнительные вопросы; 6-е поле: картинка, мелодия или файл ---
+const add=(t,l,...q)=>(BANK[t]=BANK[t]||[[],[],[]])[l].push(...q);
+const flag=(f,a,b,c,d)=>`Чей это флаг?|${a}|${b}|${c}|${d}|${f}`;
+add('Картинки',0,flag('f:v,#0055a4,#fff,#ef4135','Франция','Россия','Нидерланды','Италия'),flag('f:j','Япония','Китай','Корея','Вьетнам'),'Угадайте фильм|Титаник|Аватар|Челюсти|Пираты Карибского моря|e:🚢🧊💔','Угадайте сказку|Колобок|Репка|Теремок|Курочка Ряба|e:👵👴🍞🦊');
+add('Картинки',1,flag('f:h,#000,#d00,#ffce00','Германия','Бельгия','Австрия','Венгрия'),flag('f:c,#006aa7,#fecc00','Швеция','Финляндия','Дания','Норвегия'),'Угадайте фильм|Король Лев|Мадагаскар|Маугли|Зверополис|e:🦁👑🌅','Какое вещество изображено?|Бензол|Циклогексан|Пиридин|Фенол|b');
+add('Картинки',2,flag('f:h,#0072ce,#000,#fff','Эстония','Латвия','Литва','Ботсвана'),flag('f:h,#009e60,#fcd116,#3a75c4','Габон','Гана','Камерун','Мали'),flag('f:h,#1eb53a,#fff,#0072c6','Сьерра-Леоне','Узбекистан','Никарагуа','Лесото'));
+const tune=(n,a,b,c,d)=>`Что это за мелодия?|${a}|${b}|${c}|${d}|m:${n}`;
+add('Музыка',0,tune('76 76 76 0 76 76 76 0 76 79 72 74 76','Jingle Bells','Happy Birthday','Last Christmas','We Wish You a Merry Christmas'),tune('72 81 81 79 81 77 72 72','В лесу родилась ёлочка','Катюша','Антошка','Чунга-чанга'));
+add('Музыка',1,tune('76 75 76 75 76 71 74 72 69','«К Элизе», Бетховен','«Лунная соната», Бетховен','«Турецкий марш», Моцарт','Вальс, Шопен'),tune('76 76 77 79 79 77 76 74 72 72 74 76 76 74 74','«Ода к радости»','«Весна», Вивальди','«Свадебный марш»','«Аве Мария»'));
+add('Музыка',2,tune('67 67 67 63 0 65 65 65 62','5-я симфония Бетховена','40-я симфония Моцарта','Токката ре минор Баха','«Полёт валькирий»'),tune('79 0 74 79 0 74 79 74 79 83 86','«Маленькая ночная серенада»','«Турецкий марш»','«Времена года»','«Щелкунчик»'));
+add('Природа',0,'Кто самый большой на Земле?|Синий кит|Слон|Жираф|Китовая акула','Сколько ног у паука?|8|6|10|12','Какое животное спит стоя?|Лошадь|Кошка|Медведь|Ёж');
+add('Природа',1,'Какая птица летает назад?|Колибри|Стриж|Ласточка|Сокол','Сколько сердец у осьминога?|3|1|2|8','Самое быстрое наземное животное?|Гепард|Лев|Антилопа|Борзая');
+add('Природа',2,'Какое млекопитающее откладывает яйца?|Утконос|Броненосец|Ленивец|Коала','Какого цвета кожа у белого медведя?|Чёрная|Белая|Розовая|Серая');
+add('Спорт',0,'Сколько футболистов одной команды на поле?|11|10|9|12','В каком виде спорта есть шайба?|Хоккей|Поло|Гольф|Кёрлинг');
+add('Спорт',1,'Как часто проводят летние Олимпийские игры?|Раз в 4 года|Раз в 2 года|Раз в 3 года|Раз в 5 лет','Длина марафона, км?|42,195|40|45,5|38,2');
+add('Спорт',2,'Где прошли первые современные Олимпийские игры?|Афины|Париж|Лондон|Рим','Сколько клеток на шахматной доске?|64|81|100|49');
+function picture(m){
+ if(m.startsWith('e:'))return `<div class="emo">${esc(m.slice(2))}</div>`;
+ if(m.startsWith('m:'))return '<button id="tune">▶ Прослушать мелодию</button>';
+ const svg=x=>`<svg viewBox="0 0 90 60">${x}</svg>`,rect=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${esc(c)}"/>`;
+ if(m==='b')return svg(rect(0,0,90,60,'#fff')+'<path d="M45 6 66 18V42L45 54 24 42V18Z" fill="none" stroke="#000" stroke-width="2"/><circle cx="45" cy="30" r="13" fill="none" stroke="#000" stroke-width="2"/>');
+ if(m.startsWith('f:')){const [t,a,b,c]=m.slice(2).split(',');
+  if(t==='j')return svg(rect(0,0,90,60,'#fff')+'<circle cx="45" cy="30" r="18" fill="#bc002d"/>');
+  if(t==='c')return svg(rect(0,0,90,60,a)+rect(25,0,11,60,b)+rect(0,25,90,11,b));
+  return svg([a,b,c].map((k,i)=>t==='v'?rect(i*30,0,30,60,k):rect(0,i*20,90,20,k)).join(''));}
+ const u=esc(m);
+ if(/\.(mp4|webm)$/i.test(m))return `<video src="${u}" controls playsinline></video>`;
+ if(/\.(mp3|m4a|ogg|wav)$/i.test(m))return `<audio src="${u}" controls></audio>`;
+ return `<img src="${u}" alt="Картинка к вопросу">`;
+}
+function playTune(notes){
+ const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=ac||new A();ac.resume();
+ const list=notes.split(' ').map(Number);quiet=Date.now()+list.length*330+1500;
+ list.forEach((n,i)=>n&&setTimeout(()=>key(n,.2,1),i*330));
 }
 // --- связь через публичный MQTT-сервер, без сторонних библиотек ---
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
@@ -147,7 +185,7 @@ function join(name,c){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&link)awake()});
 // --- фортепиано по кнопке ---
-let ac,playing=false,step=0,timer;
+let ac,playing=false,step=0,timer,quiet=0;
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function key(n,vol,len){
  const t=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
@@ -157,6 +195,7 @@ function key(n,vol,len){
 const CHORDS=[[48,55,64],[45,52,60],[41,48,57],[43,50,59]];
 const SONG=[76,0,79,76,74,0,72,0, 72,0,76,72,69,0,0,0, 69,0,72,77,76,0,72,0, 74,0,71,74,79,0,0,0];
 function play(){
+ if(Date.now()<quiet)return;
  const i=step%32,c=CHORDS[i>>3];
  key(c[[0,1,2,1][i%4]],.07,1.6);
  if(SONG[i])key(SONG[i],.1,1.8);
@@ -176,7 +215,7 @@ let drawn='',ticked='';
 function sync(){
  const show=G.phase==='reveal';
  const s={t:'s',n:++seq,code,phase:G.phase,q:G.n,total:G.list&&G.list.length,time:G.left,sec:G.sec,
-  text:G.cur&&G.cur.text,opts:G.cur&&G.cur.opts,right:show?G.cur.right:null,
+  text:G.cur&&G.cur.text,media:G.cur&&G.cur.media,opts:G.cur&&G.cur.opts,right:show?G.cur.right:null,
   list:Object.entries(players).map(([id,p])=>({id,name:p.name,score:p.score,
    done:G.ans?id in G.ans:false,ok:show&&G.ans[id]===G.cur.right}))};
  Object.values(conns).forEach(c=>c.open&&c.send(s));
@@ -186,7 +225,7 @@ function start(){
  const topics=[...document.querySelectorAll('[name=top]:checked')].map(x=>x.value);
  const lv=+$('lv').value,count=+$('cnt').value;let pool=[];
  topics.forEach(t=>BANK[t].forEach((arr,l)=>{if(lv<0||lv===l)arr.forEach(q=>pool.push([q,l+1]))}));
- $('own').value.split('\n').filter(x=>x.split('|').length===5).forEach(q=>pool.push([q,2]));
+ $('own').value.split('\n').filter(x=>[5,6].includes(x.split('|').length)).forEach(q=>pool.push([q,2]));
  if(!pool.length){alert('Выберите тему или добавьте свои вопросы');return}
  G.list=mix(pool).slice(0,count);G.sec=+$('sec').value;G.n=-1;
  Object.values(players).forEach(p=>p.score=0);next();
@@ -194,8 +233,8 @@ function start(){
 function next(){
  G.n++;
  if(G.n>=G.list.length){G.phase='end';sync();return}
- const [line,pts]=G.list[G.n],[text,right,...wrong]=line.split('|'),opts=mix([right,...wrong]);
- G.cur={text,opts,right:opts.indexOf(right),pts};G.ans={};G.phase='ask';
+ const [line,pts]=G.list[G.n],[text,right,w1,w2,w3,media]=line.split('|'),opts=mix([right,w1,w2,w3]);
+ G.cur={text,opts,media,right:opts.indexOf(right),pts};G.ans={};G.phase='ask';
  G.end=Date.now()+G.sec*1000;G.left=G.sec;clearInterval(tick);
  tick=setInterval(()=>{const l=Math.max(0,Math.ceil((G.end-Date.now())/1000));
   if(!l)reveal();else if(l!==G.left){G.left=l;sync()}},250);
@@ -234,17 +273,19 @@ function draw(){
  const rev=p==='reveal',hurry=!rev&&S.time<=5&&my===null;
  document.body.classList.toggle('hurry',hurry);
  if(hurry&&ticked!==S.q+':'+S.time){ticked=S.q+':'+S.time;beep()}
- const sig=[S.code,S.q,p,my,S.text].join('|');
+ const sig=[S.code,S.q,S.text].join('|');
  if(sig!==drawn||!$('left')){
-  drawn=sig;
-  const btns=S.opts.map((o,i)=>`<button data-i="${i}" class="${rev&&i===S.right?'ok':rev&&i===my?'bad':i===my?'sel':''}">${esc(o)}</button>`).join('');
-  app.innerHTML=`<div class="top"><span>Вопрос ${S.q+1} из ${S.total}</span><span id="left"></span></div><div class="bar"><i id="fill"></i></div><h2>${esc(S.text)}</h2><div class="ans">${btns}</div><p class="top" id="cnt2"></p>`+(rev&&isHost?'<button class="main" id="nx">Дальше</button>':'');
+  drawn=sig;quiet=0;
+  app.innerHTML=`<div class="top"><span>Вопрос ${S.q+1} из ${S.total}</span><span id="left"></span></div><div class="bar"><i id="fill"></i></div><h2>${esc(S.text)}</h2><div class="media">${S.media?picture(S.media):''}</div><div class="ans">${S.opts.map((o,i)=>`<button data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="top" id="cnt2"></p>`+(isHost?'<button class="main" id="nx">Дальше</button>':'');
   if($('nx'))$('nx').onclick=next;
+  if($('tune'))$('tune').onclick=()=>playTune(S.media.slice(2));
   app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
    if(S.phase!=='ask'||my!==null)return;my=+b.dataset.i;
    if(isHost)answer(pid,my,S.q);else{conn.send({t:'ans',i:my,q:S.q});draw()}
   });
  }
+ app.querySelectorAll('[data-i]').forEach((b,i)=>b.className=rev&&i===S.right?'ok':rev&&i===my?'bad':i===my?'sel':'');
+ if($('nx'))$('nx').style.visibility=rev?'visible':'hidden';
  $('left').textContent=rev?'':S.time+' с';
  $('fill').style.width=rev?'0':100*S.time/S.sec+'%';
  $('cnt2').textContent=rev?'':'Ответили: '+S.list.filter(x=>x.done).length+' из '+S.list.length;
